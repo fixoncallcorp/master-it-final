@@ -21,10 +21,11 @@ struct ContentView: View {
             List {
                 ForEach(items) { item in
                     NavigationLink {
-                        Text("Item at \(item.timestamp!, formatter: itemFormatter)")
+                        Text("Item at \(item.timestamp ?? .distantPast, formatter: itemFormatter)")
                     } label: {
-                        Text(item.timestamp!, formatter: itemFormatter)
+                        Text(item.timestamp ?? .distantPast, formatter: itemFormatter)
                     }
+                    .accessibilityIdentifier("timestamp-row")
                 }
                 .onDelete(perform: deleteItems)
             }
@@ -36,6 +37,7 @@ struct ContentView: View {
                     Button(action: addItem) {
                         Label("Add Item", systemImage: "plus")
                     }
+                    .accessibilityIdentifier("add-item")
                 }
             }
             Text("Select an item")

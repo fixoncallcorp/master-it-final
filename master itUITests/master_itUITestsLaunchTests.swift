@@ -19,6 +19,7 @@ final class master_itUITestsLaunchTests: XCTestCase {
 
     func testLaunch() throws {
         let app = XCUIApplication()
+        app.launchArguments.append("--test-in-memory-store")
         app.launch()
 
         // Insert steps here to perform after app launch but before taking a screenshot,

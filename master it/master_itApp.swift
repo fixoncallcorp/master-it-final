@@ -6,10 +6,18 @@
 //
 
 import SwiftUI
+import Foundation
 
 @main
 struct master_itApp: App {
-    let persistenceController = PersistenceController.shared
+    let persistenceController: PersistenceController = {
+        #if DEBUG
+        if ProcessInfo.processInfo.arguments.contains("--test-in-memory-store") {
+            return PersistenceController(inMemory: true)
+        }
+        #endif
+        return PersistenceController.shared
+    }()
 
     var body: some Scene {
         WindowGroup {
