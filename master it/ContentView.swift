@@ -21,9 +21,17 @@ struct ContentView: View {
             List {
                 ForEach(items) { item in
                     NavigationLink {
-                        Text("Item at \(item.timestamp ?? .distantPast, formatter: itemFormatter)")
+                        if let timestamp = item.timestamp {
+                            Text("Item at \(timestamp, formatter: itemFormatter)")
+                        } else {
+                            Text("Unknown timestamp")
+                        }
                     } label: {
-                        Text(item.timestamp ?? .distantPast, formatter: itemFormatter)
+                        if let timestamp = item.timestamp {
+                            Text(timestamp, formatter: itemFormatter)
+                        } else {
+                            Text("Unknown timestamp")
+                        }
                     }
                     .accessibilityIdentifier("timestamp-row")
                 }
