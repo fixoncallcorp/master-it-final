@@ -27,6 +27,8 @@ jobs:
           set -euo pipefail
           id="$(xcrun simctl list devices available -j | python3 scripts/select_simulator.py "${{ matrix.device }}")"
           echo "id=$id" >> "$GITHUB_OUTPUT"
+      - name: Boot simulator and wait until ready
+        run: xcrun simctl bootstatus "${{ steps.sim.outputs.id }}" -b
       - name: Build and test isolated local starter
         run: |
           xcodebuild -project "master it.xcodeproj" -scheme "master it" -configuration Debug -destination "platform=iOS Simulator,id=${{ steps.sim.outputs.id }}" -derivedDataPath "$RUNNER_TEMP/starter" -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO test
