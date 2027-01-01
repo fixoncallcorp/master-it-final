@@ -20,13 +20,26 @@ final class master_itTests: XCTestCase {
         XCTAssertEqual(try context.count(for: fetch), 0)
     }
 
-    func testUnavailableStoreReportsErrorWithoutFallback() {
-        let description = NSPersistentStoreDescription(url: URL(fileURLWithPath: "/dev/null/invalid.sqlite"))
+    func testUnavailableStoreReportsErrorWithoutFallback() throws {
+        // The simulator can redirect or recover system paths such as /dev/null.
+        // A unique, absent SQLite file opened read-only in our own temporary
+        // directory cannot be created by Core Data's normal recovery path.
+        let dir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("missing-store-" + UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: false)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let url = dir.appendingPathComponent("missing.sqlite")
+        XCTAssertFalse(FileManager.default.fileExists(atPath: url.path))
+        let description = NSPersistentStoreDescription(url: url)
         description.type = NSSQLiteStoreType
         description.cloudKitContainerOptions = nil
+        description.isReadOnly = true
+        description.shouldMigrateStoreAutomatically = false
+        description.shouldInferMappingModelAutomatically = false
         let persistence = PersistenceController(testStoreDescription: description)
         XCTAssertNotNil(persistence.loadError)
         XCTAssertTrue(persistence.container.persistentStoreCoordinator.persistentStores.isEmpty)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: url.path))
     }
 
     func testSaveFailureRollsBackPendingChanges() throws {
