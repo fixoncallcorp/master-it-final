@@ -1,0 +1,7 @@
+# Legacy SwiftUI prototype audit
+
+This repository is an Xcode timestamp-list/Core Data starter, **not** the Guides or Master It AI product. Its application bundle is COM.masterit.app.master-it, iOS 17, iPhone and iPad. No Apple listing mapping is established. The only prior run 28839629042 failed at Build; logs returned HTTP 410 so the exact historical cause is unknown. The prior workflow scraped simulator display names and derived a scheme from target order, with no deterministic available-device check.
+
+This draft adds an explicit shared scheme and simulator UUID selection with tested parser, executes unsigned iPhone and iPad tests, removes force-unwrapping of optional timestamps, and replaces test-only /dev/null store with genuine in-memory Core Data with CloudKit disabled for tests. UI tests use a Debug-only fixture argument; production persistence, app ID, team, entitlements, payments, permissions and signing remain unchanged. Unit and UI assertions exercise timestamp creation and deletion against test storage; no real CloudKit or customer data is touched.
+
+Remaining: app icon has no image; actual production startup, persistent store error behavior, CloudKit/App ID and entitlement configuration, privacy/support, substantive product functionality, signed devices and Apple record unresolved. Do not publish or create a listing for this starter. The purpose of this patch is diagnostic evidence only.

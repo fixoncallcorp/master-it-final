@@ -1,36 +1,62 @@
-//
-//  master_itTests.swift
-//  master itTests
-//
-//  Created by acot on 7/6/26.
-//
-
+import CoreData
 import XCTest
 @testable import master_it
 
 final class master_itTests: XCTestCase {
-
-    override func setUpWithError() throws {
-        // Put setup code here. This method is called before the invocation of each test method in the class.
+    func testLocalStoreCanAddAndRemoveTimestamp() throws {
+        let persistence = PersistenceController(inMemory: true)
+        XCTAssertNil(persistence.loadError)
+        let context = persistence.container.viewContext
+        let fetch = NSFetchRequest<Item>(entityName: "Item")
+        XCTAssertEqual(try context.count(for: fetch), 0)
+        let entity = try XCTUnwrap(NSEntityDescription.entity(forEntityName: "Item", in: context))
+        let item = Item(entity: entity, insertInto: context)
+        let chosen = Date(timeIntervalSince1970: 12345)
+        item.timestamp = chosen
+        try context.save()
+        XCTAssertEqual(try context.fetch(fetch).first?.timestamp, chosen)
+        context.delete(item)
+        try context.save()
+        XCTAssertEqual(try context.count(for: fetch), 0)
     }
 
-    override func tearDownWithError() throws {
-        // Put teardown code here. This method is called after the invocation of each test method in the class.
+    func testUnavailableStoreReportsErrorWithoutFallback() throws {
+        // The simulator can redirect or recover system paths such as /dev/null.
+        // A unique, absent SQLite file opened read-only in our own temporary
+        // directory cannot be created by Core Data's normal recovery path.
+        let dir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("missing-store-" + UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: false)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let url = dir.appendingPathComponent("missing.sqlite")
+        XCTAssertFalse(FileManager.default.fileExists(atPath: url.path))
+        let description = NSPersistentStoreDescription(url: url)
+        description.type = NSSQLiteStoreType
+        description.cloudKitContainerOptions = nil
+        description.isReadOnly = true
+        description.shouldMigrateStoreAutomatically = false
+        description.shouldInferMappingModelAutomatically = false
+        let persistence = PersistenceController(testStoreDescription: description)
+        XCTAssertNotNil(persistence.loadError)
+        XCTAssertTrue(persistence.container.persistentStoreCoordinator.persistentStores.isEmpty)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: url.path))
     }
 
-    func testExample() throws {
-        // This is an example of a functional test case.
-        // Use XCTAssert and related functions to verify your tests produce the correct results.
-        // Any test you write for XCTest can be annotated as throws and async.
-        // Mark your test throws to produce an unexpected failure when your test encounters an uncaught error.
-        // Mark your test async to allow awaiting for asynchronous code to complete. Check the results with assertions afterwards.
+    func testSaveFailureRollsBackPendingChanges() throws {
+        let persistence = PersistenceController(inMemory: true)
+        XCTAssertNil(persistence.loadError)
+        let context = RejectingSaveContext(concurrencyType: .mainQueueConcurrencyType)
+        context.persistentStoreCoordinator = persistence.container.persistentStoreCoordinator
+        let entity = try XCTUnwrap(NSEntityDescription.entity(forEntityName: "Item", in: context))
+        let item = Item(entity: entity, insertInto: context)
+        item.timestamp = Date()
+        XCTAssertThrowsError(try PersistenceController.saveOrRollback(context))
+        XCTAssertFalse(context.hasChanges)
     }
+}
 
-    func testPerformanceExample() throws {
-        // This is an example of a performance test case.
-        self.measure {
-            // Put the code you want to measure the time of here.
-        }
+private final class RejectingSaveContext: NSManagedObjectContext {
+    override func save() throws {
+        throw NSError(domain: "DiagnosticSaveFailure", code: 1)
     }
-
 }

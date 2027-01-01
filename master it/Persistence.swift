@@ -1,10 +1,3 @@
-//
-//  Persistence.swift
-//  master it
-//
-//  Created by acot on 7/6/26.
-//
-
 import CoreData
 
 struct PersistenceController {
@@ -12,45 +5,45 @@ struct PersistenceController {
 
     static var preview: PersistenceController = {
         let result = PersistenceController(inMemory: true)
-        let viewContext = result.container.viewContext
+        guard result.loadError == nil else { return result }
+        let context = result.container.viewContext
         for _ in 0..<10 {
-            let newItem = Item(context: viewContext)
-            newItem.timestamp = Date()
+            let item = Item(context: context)
+            item.timestamp = Date()
         }
-        do {
-            try viewContext.save()
-        } catch {
-            // Replace this implementation with code to handle the error appropriately.
-            // fatalError() causes the application to generate a crash log and terminate. You should not use this function in a shipping application, although it may be useful during development.
-            let nsError = error as NSError
-            fatalError("Unresolved error \(nsError), \(nsError.userInfo)")
-        }
+        try? PersistenceController.saveOrRollback(context)
         return result
     }()
 
     let container: NSPersistentCloudKitContainer
+    let loadError: Error?
 
-    init(inMemory: Bool = false) {
+    // Never substitute an empty store for inaccessible production data.
+    init(inMemory: Bool = false, testStoreDescription: NSPersistentStoreDescription? = nil) {
         container = NSPersistentCloudKitContainer(name: "master_it")
-        if inMemory {
-            container.persistentStoreDescriptions.first!.url = URL(fileURLWithPath: "/dev/null")
+        if let testStoreDescription {
+            container.persistentStoreDescriptions = [testStoreDescription]
+        } else if inMemory {
+            let description = NSPersistentStoreDescription()
+            description.type = NSInMemoryStoreType
+            description.cloudKitContainerOptions = nil
+            container.persistentStoreDescriptions = [description]
         }
-        container.loadPersistentStores(completionHandler: { (storeDescription, error) in
-            if let error = error as NSError? {
-                // Replace this implementation with code to handle the error appropriately.
-                // fatalError() causes the application to generate a crash log and terminate. You should not use this function in a shipping application, although it may be useful during development.
-
-                /*
-                 Typical reasons for an error here include:
-                 * The parent directory does not exist, cannot be created, or disallows writing.
-                 * The persistent store is not accessible, due to permissions or data protection when the device is locked.
-                 * The device is out of space.
-                 * The store could not be migrated to the current model version.
-                 Check the error message to determine what the actual problem was.
-                 */
-                fatalError("Unresolved error \(error), \(error.userInfo)")
-            }
-        })
+        container.persistentStoreDescriptions.forEach { $0.shouldAddStoreAsynchronously = false }
+        var failure: Error?
+        container.loadPersistentStores { _, error in
+            if let error { failure = error }
+        }
+        loadError = failure
         container.viewContext.automaticallyMergesChangesFromParent = true
+    }
+
+    static func saveOrRollback(_ context: NSManagedObjectContext) throws {
+        do {
+            try context.save()
+        } catch {
+            context.rollback()
+            throw error
+        }
     }
 }
